@@ -37,7 +37,7 @@ public class OrderService {
 
         Order order = orders.save(new Order(findCustomer(request), NEW_ORDER));
         items.saveAll(lines.stream()
-                .map(line -> new OrderItem(order.getId(), line.product(), line.quantity()))
+                .map(line -> new OrderItem(order, line.product(), line.quantity()))
                 .toList());
         confirmation.send(request.customerFullName(), order.getId(), total);
         return order;
