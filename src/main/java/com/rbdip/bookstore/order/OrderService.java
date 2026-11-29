@@ -1,81 +1,45 @@
 package com.rbdip.bookstore.order;
 
-import com.rbdip.bookstore.product.Product;
-import com.rbdip.bookstore.product.ProductRepository;
 import java.math.BigDecimal;
-import java.util.ArrayList;
 import java.util.List;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-/**
- * God-класс: валидация, расчёт цены, персистентность и "уведомление
- * клиента" смешаны в одном методе. Цель для рефакторинга по SRP в ЛР1.
- */
 @Service
 public class OrderService {
 
-    private final ProductRepository productRepository;
-    private final OrderRepository orderRepository;
-    private final OrderItemRepository orderItemRepository;
+    private static final String NEW_ORDER = "new";
+
+    private final OrderRepository orders;
+    private final OrderItemRepository items;
+    private final OrderRequestValidator validator;
+    private final OrderCatalog catalog;
+    private final OrderConfirmation confirmation;
     private final PricingCalculator pricingCalculator = new PricingCalculator();
 
-    public OrderService(
-            ProductRepository productRepository,
-            OrderRepository orderRepository,
-            OrderItemRepository orderItemRepository) {
-        this.productRepository = productRepository;
-        this.orderRepository = orderRepository;
-        this.orderItemRepository = orderItemRepository;
+    OrderService(OrderRepository orders, OrderItemRepository items, OrderRequestValidator validator,
+            OrderCatalog catalog, OrderConfirmation confirmation) {
+        this.orders = orders;
+        this.items = items;
+        this.validator = validator;
+        this.catalog = catalog;
+        this.confirmation = confirmation;
     }
 
     @Transactional
     public Order createOrder(CreateOrderRequest request) {
-        if (request.customerFullName() == null || request.customerFullName().isBlank()) {
-            throw new IllegalArgumentException("customerFullName is required");
-        }
-        if (request.customerAddress() == null || request.customerAddress().isBlank()) {
-            throw new IllegalArgumentException("customerAddress is required");
-        }
-        if (request.items() == null || request.items().isEmpty()) {
-            throw new IllegalArgumentException("order must contain at least one item");
-        }
-
-        List<Product> products = new ArrayList<>();
-        List<PricingCalculator.LineItem> lineItems = new ArrayList<>();
-        for (CreateOrderRequest.Item raw : request.items()) {
-            Product product = productRepository.findById(raw.productId())
-                    .orElseThrow(() -> new IllegalArgumentException("product " + raw.productId() + " not found"));
-            int quantity = raw.quantity() == null ? 1 : raw.quantity();
-            if (quantity <= 0) {
-                throw new IllegalArgumentException("quantity must be positive");
-            }
-            products.add(product);
-            lineItems.add(new PricingCalculator.LineItem(product.getPrice(), quantity));
-        }
-
+        validator.validate(request);
+        List<OrderCatalog.Line> lines = catalog.resolve(request.items());
         BigDecimal total = pricingCalculator.calculateOrderTotal(
-                lineItems, request.customerType() == null ? "regular" : request.customerType(), request.couponCode());
+                lines.stream().map(OrderCatalog.Line::priced).toList(), request.customerType(), request.couponCode());
 
-        Order order = new Order(
-                request.customerFullName(), request.customerAddress(), request.customerPhone(), "new");
-        order = orderRepository.save(order);
-
-        for (int i = 0; i < products.size(); i++) {
-            Product product = products.get(i);
-            int quantity = lineItems.get(i).quantity();
-            orderItemRepository.save(new OrderItem(order.getId(), product.getName(), product.getPrice(), quantity));
-        }
-
-        sendConfirmationEmail(request.customerFullName(), order.getId(), total);
-
+        Order order = orders.save(new Order(
+                request.customerFullName(), request.customerAddress(), request.customerPhone(), NEW_ORDER));
+        items.saveAll(lines.stream()
+                .map(line -> new OrderItem(order.getId(), line.product().getName(),
+                        line.product().getPrice(), line.quantity()))
+                .toList());
+        confirmation.send(request.customerFullName(), order.getId(), total);
         return order;
-    }
-
-    private void sendConfirmationEmail(String customerName, Long orderId, BigDecimal total) {
-        // Реальный почтовый транспорт не настроен в учебном проекте - здесь
-        // просто эмулируется побочный эффект отправки письма.
-        System.out.printf(
-                "[email] Dear %s, your order #%d for %s has been placed.%n", customerName, orderId, total);
     }
 }
