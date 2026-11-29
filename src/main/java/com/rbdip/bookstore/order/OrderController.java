@@ -1,7 +1,6 @@
 package com.rbdip.bookstore.order;
 
 import java.util.List;
-import java.util.Map;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -22,21 +21,27 @@ public class OrderController {
 
     @PostMapping("/orders")
     @ResponseStatus(HttpStatus.CREATED)
-    public Map<String, Object> createOrder(@RequestBody CreateOrderRequest request) {
+    public CreatedOrder createOrder(@RequestBody CreateOrderRequest request) {
         Order order = orderService.createOrder(request);
-        return Map.of("id", order.getId(), "status", order.getStatus());
+        return new CreatedOrder(order.getId(), order.getStatus());
     }
 
     @GetMapping("/orders")
-    public List<Map<String, Object>> listOrders() {
+    public List<ListedOrder> listOrders() {
         return orderRepository.findAllForListing().stream()
-                .map(order -> Map.<String, Object>of(
-                        "id", order.getId(),
-                        "customerFullName", order.getCustomerFullName(),
-                        "status", order.getStatus(),
-                        "items", order.getItems().stream()
-                                .map(item -> Map.of("productName", item.getProductName(), "quantity", item.getQuantity()))
+                .map(order -> new ListedOrder(order.getId(), order.getCustomerFullName(), order.getStatus(),
+                        order.getItems().stream()
+                                .map(item -> new ListedItem(item.getProductName(), item.getQuantity()))
                                 .toList()))
                 .toList();
+    }
+
+    public record CreatedOrder(Long id, String status) {
+    }
+
+    public record ListedOrder(Long id, String customerFullName, String status, List<ListedItem> items) {
+    }
+
+    public record ListedItem(String productName, Integer quantity) {
     }
 }

@@ -210,7 +210,7 @@
                         <param>com.rbdip.bookstore.order.PricingCalculator</param>
                     </targetClasses>
                     <targetTests>
-                        <param>com.rbdip.bookstore.*</param>
+                        <param>com.rbdip.bookstore.order.Pricing*Test</param>
                     </targetTests>
                     <!-- Эталонные тесты в mutation score не учитываются: гейт
                          lab5_mutation оценивает только тесты, написанные студентом. -->

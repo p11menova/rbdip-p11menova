@@ -22,7 +22,9 @@ public class ReviewService {
         boolean verifiedPurchase = authorName != null && purchases.hasPurchased(productId, authorName);
         Review review = new Review(productId, authorName == null ? "anonymous" : authorName, rating, comment);
         Review saved = reviewRepository.save(review);
-        LOG.debug("Review {} purchase verified: {}", saved.getId(), verifiedPurchase);
+        if (LOG.isDebugEnabled()) {
+            LOG.debug("Review {} purchase verified: {}", saved.getId(), verifiedPurchase);
+        }
         return saved;
     }
 

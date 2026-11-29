@@ -6,14 +6,16 @@ import org.springframework.stereotype.Component;
 class OrderRequestValidator {
 
     void validate(CreateOrderRequest request) {
-        if (request.customerFullName() == null || request.customerFullName().isBlank()) {
-            throw new IllegalArgumentException("customerFullName is required");
-        }
-        if (request.customerAddress() == null || request.customerAddress().isBlank()) {
-            throw new IllegalArgumentException("customerAddress is required");
-        }
+        requireText(request.customerFullName(), "customerFullName is required");
+        requireText(request.customerAddress(), "customerAddress is required");
         if (request.items() == null || request.items().isEmpty()) {
             throw new IllegalArgumentException("order must contain at least one item");
+        }
+    }
+
+    private void requireText(String value, String message) {
+        if (value == null || value.isBlank()) {
+            throw new IllegalArgumentException(message);
         }
     }
 

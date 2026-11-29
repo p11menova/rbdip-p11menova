@@ -17,10 +17,10 @@ class OrderCatalog {
     }
 
     List<Line> resolve(List<CreateOrderRequest.Item> items) {
-        return items.stream().map(this::resolve).toList();
+        return items.stream().map(item -> resolveLine(item)).toList();
     }
 
-    private Line resolve(CreateOrderRequest.Item item) {
+    private Line resolveLine(CreateOrderRequest.Item item) {
         Product product = products.findById(item.productId())
                 .orElseThrow(() -> new IllegalArgumentException("product " + item.productId() + " not found"));
         return new Line(product, validator.quantity(item));
