@@ -16,7 +16,10 @@ class Customer {
     private Long id;
 
     @Column(nullable = false)
-    private String fullName;
+    private String firstName;
+
+    @Column(nullable = false)
+    private String lastName;
 
     private String address;
     private String phone;
@@ -24,13 +27,14 @@ class Customer {
     protected Customer() {
     }
 
-    Customer(String fullName, String address, String phone) {
-        this.fullName = fullName;
+    Customer(CustomerName name, String address, String phone) {
+        this.firstName = name.firstName();
+        this.lastName = name.lastName();
         this.address = address;
         this.phone = phone;
     }
 
     String fullName() {
-        return fullName;
+        return lastName.isEmpty() ? firstName : firstName + " " + lastName;
     }
 }

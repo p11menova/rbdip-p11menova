@@ -35,15 +35,18 @@ public class OrderService {
         BigDecimal total = pricingCalculator.calculateOrderTotal(
                 lines.stream().map(OrderCatalog.Line::priced).toList(), request.customerType(), request.couponCode());
 
-        Customer customer = customers.findFirstByFullNameAndAddressAndPhoneOrderById(
-                        request.customerFullName(), request.customerAddress(), request.customerPhone())
-                .orElseGet(() -> customers.save(new Customer(
-                        request.customerFullName(), request.customerAddress(), request.customerPhone())));
-        Order order = orders.save(new Order(customer, NEW_ORDER));
+        Order order = orders.save(new Order(findCustomer(request), NEW_ORDER));
         items.saveAll(lines.stream()
                 .map(line -> new OrderItem(order.getId(), line.product(), line.quantity()))
                 .toList());
         confirmation.send(request.customerFullName(), order.getId(), total);
         return order;
+    }
+
+    private Customer findCustomer(CreateOrderRequest request) {
+        CustomerName name = CustomerName.split(request.customerFullName());
+        return customers.findFirstByFirstNameAndLastNameAndAddressAndPhoneOrderById(
+                        name.firstName(), name.lastName(), request.customerAddress(), request.customerPhone())
+                .orElseGet(() -> customers.save(new Customer(name, request.customerAddress(), request.customerPhone())));
     }
 }
